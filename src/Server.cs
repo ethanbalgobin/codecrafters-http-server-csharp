@@ -27,6 +27,13 @@ while (true)
     {
       response = "HTTP/1.1 200 OK\r\n\r\n";
     }
+    else if(path.StartsWith("/echo/"))
+    {
+      string echoString = path.Substring(6);
+      int contentLength = echoString.Length;
+
+      response = $"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {contentLength}\r\n\r\n{echoString}";
+    }
     else
     {
       response = "HTTP/1.1 404 Not Found\r\n\r\n";
