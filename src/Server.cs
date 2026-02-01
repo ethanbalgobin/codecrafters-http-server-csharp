@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.Serialization;
 using System.Text;
 
 string? directoryPath = null;
@@ -38,6 +39,16 @@ static void HandleClient(TcpClient client, string? directoryPath)
     string method = requestLineParts[0];
     string path = requestLineParts[1];
 
+    string acceptEncoding = "";
+    for (int i = 1; i < requestLines.Length; i++)
+    {
+      if (requestLines[i].StartsWith("Accept-Encoding: "))
+      {
+        acceptEncoding = requestLines[i].Substring(17);
+        break;
+      }
+    }
+
     string response;
     if (path == "/")
     {
@@ -48,7 +59,16 @@ static void HandleClient(TcpClient client, string? directoryPath)
       string echoString = path.Substring(6);
       int contentLength = echoString.Length;
 
-      response = $"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {contentLength}\r\n\r\n{echoString}";
+      bool supportsGzip = acceptEncoding.Contains("gzip");
+
+      if (supportsGzip)
+      {
+        response = $"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: gzip\r\nContent-Length: {contentLength}\r\n\r\n{echoString}";
+      }
+      else
+      {
+        response = $"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {contentLength}\r\n\r\n{echoString}";
+      }
     }
     else if (path.StartsWith("/user-agent"))
     {
