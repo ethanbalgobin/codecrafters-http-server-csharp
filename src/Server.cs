@@ -59,12 +59,15 @@ static void HandleClient(TcpClient client, string? directoryPath)
         }
       }
 
+      bool shouldClose = connectionHeader.Equals("close", StringComparison.OrdinalIgnoreCase);
+      string connectionResponseHeader = shouldClose ? "Connection: close\r\n" : "";
+
       string response;
       bool shouldReturn = false;
 
       if (path == "/")
       {
-        response = "HTTP/1.1 200 OK\r\n\r\n";
+        response = $"HTTP/1.1 200 OK\r\n{connectionResponseHeader}\r\n";
       }
       else if (path.StartsWith("/echo/"))
       {
@@ -83,7 +86,7 @@ static void HandleClient(TcpClient client, string? directoryPath)
             byte[] compressedBytes = compressedStream.ToArray();
             int compressedLength = compressedBytes.Length;
 
-            string headers = $"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: gzip\r\nContent-Length: {compressedLength}\r\n\r\n";
+            string headers = $"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: gzip\r\n{connectionResponseHeader}Content-Length: {compressedLength}\r\n\r\n";
             byte[] headersBytes = Encoding.UTF8.GetBytes(headers);
             stream.Write(headersBytes, 0, headersBytes.Length);
 
@@ -95,7 +98,7 @@ static void HandleClient(TcpClient client, string? directoryPath)
         else
         {
           int contentLength = echoString.Length;
-          response = $"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {contentLength}\r\n\r\n{echoString}";
+          response = $"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n{connectionResponseHeader}Content-Length: {contentLength}\r\n\r\n{echoString}";
         }
       }
       else if (path.StartsWith("/user-agent"))
@@ -112,7 +115,7 @@ static void HandleClient(TcpClient client, string? directoryPath)
         }
 
         int contentLength = userAgent.Length;
-        response = $"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {contentLength}\r\n\r\n{userAgent}";
+        response = $"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n{connectionResponseHeader}Content-Length: {contentLength}\r\n\r\n{userAgent}";
       }
       else if (path.StartsWith("/files/"))
       {
@@ -126,7 +129,7 @@ static void HandleClient(TcpClient client, string? directoryPath)
           
           File.WriteAllText(filePath, body);
           
-          response = "HTTP/1.1 201 Created\r\n\r\n";
+          response = $"HTTP/1.1 201 Created\r\n{connectionResponseHeader}\r\n";
         }
         else if (method == "GET")
         {
@@ -135,7 +138,7 @@ static void HandleClient(TcpClient client, string? directoryPath)
             byte[] fileContents = File.ReadAllBytes(filePath);
             int contentLength = fileContents.Length;
             
-            string headers = $"HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: {contentLength}\r\n\r\n";
+            string headers = $"HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n{connectionResponseHeader}Content-Length: {contentLength}\r\n\r\n";
             byte[] headersBytes = Encoding.UTF8.GetBytes(headers);
             
             stream.Write(headersBytes, 0, headersBytes.Length);
@@ -145,17 +148,17 @@ static void HandleClient(TcpClient client, string? directoryPath)
           }
           else
           {
-            response = "HTTP/1.1 404 Not Found\r\n\r\n";
+            response = $"HTTP/1.1 404 Not Found\r\n{connectionResponseHeader}\r\n";
           }
         }
         else
         {
-          response = "HTTP/1.1 404 Not Found\r\n\r\n";
+          response = $"HTTP/1.1 404 Not Found\r\n{connectionResponseHeader}\r\n";
         }
       }
       else
       {
-        response = "HTTP/1.1 404 Not Found\r\n\r\n";
+        response = $"HTTP/1.1 404 Not Found\r\n{connectionResponseHeader}\r\n";
       }
 
       if (!shouldReturn && response != "")
@@ -164,7 +167,7 @@ static void HandleClient(TcpClient client, string? directoryPath)
         stream.Write(responseBytes, 0, responseBytes.Length);
       }
 
-      if (connectionHeader.Equals("close", StringComparison.OrdinalIgnoreCase))
+      if (shouldClose)
         break;
     }
   }
