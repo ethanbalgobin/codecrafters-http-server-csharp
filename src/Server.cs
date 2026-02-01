@@ -1,8 +1,16 @@
 using System.Net;
 using System.Net.Sockets;
-using System.Runtime.Serialization;
 using System.Text;
 
+string? directoryPath = null;
+for (int i = 0; i < args.Length; i++)
+{
+  if (args[i] == "--directory" && i + 1 < args.Length)
+  {
+    directoryPath = args[i + 1];
+    break;
+  }
+}
 
 TcpListener server = new TcpListener(IPAddress.Any, 4221);
 server.Start();
@@ -11,12 +19,11 @@ while (true)
 {
   TcpClient client = server.AcceptTcpClient();
 
-  Thread clientThread = new Thread(() => HandleClient(client));
+  Thread clientThread = new Thread(() => HandleClient(client, directoryPath));
   clientThread.Start();
-
 }
-  
-static void HandleClient(TcpClient client)
+
+static void HandleClient(TcpClient client, string? directoryPath)
 {
   using (client)
   {
@@ -57,6 +64,28 @@ static void HandleClient(TcpClient client)
 
       int contentLength = userAgent.Length;
       response = $"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {contentLength}\r\n\r\n{userAgent}";
+    }
+    else if (path.StartsWith("/files/"))
+    {
+      string filename = path.Substring(7); 
+      string filePath = Path.Combine(directoryPath ?? "", filename);
+
+      if (File.Exists(filePath))
+      {
+        byte[] fileContents = File.ReadAllBytes(filePath);
+        int contentLength = fileContents.Length;
+        
+        string headers = $"HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: {contentLength}\r\n\r\n";
+        byte[] headersBytes = Encoding.UTF8.GetBytes(headers);
+        
+        stream.Write(headersBytes, 0, headersBytes.Length);
+        stream.Write(fileContents, 0, fileContents.Length);
+        return;
+      }
+      else
+      {
+        response = "HTTP/1.1 404 Not Found\r\n\r\n";
+      }
     }
     else
     {
