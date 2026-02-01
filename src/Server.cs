@@ -1,10 +1,38 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Text;
 
-// You can use print statements as follows for debugging, they'll be visible when running tests.
-Console.WriteLine("Logs from your program will appear here!");
 
-// TODO: Uncomment the code below to pass the first stage
 TcpListener server = new TcpListener(IPAddress.Any, 4221);
 server.Start();
-server.AcceptSocket().Send(System.Text.Encoding.UTF8.GetBytes("HTTP/1.1 200 OK\r\n\r\n"));
+
+while (true)
+{
+  TcpClient client = server.AcceptTcpClient();
+
+  using (client)
+  {
+    NetworkStream stream = client.GetStream();
+
+    byte[] buffer = new byte[1024];
+    int bytesRead = stream.Read(buffer, 0, buffer.Length);
+    string request = Encoding.UTF8.GetString(buffer, 0, bytesRead);
+
+    string[] requestLines = request.Split("\r\n");
+    string[] requestLineParts = requestLines[0].Split(' ');
+    string path = requestLineParts[1];
+
+    string response;
+    if (path == "/")
+    {
+      response = "HTTP/1.1 200 OK\r\n\r\n";
+    }
+    else
+    {
+      response = "HTTP/1.1 404 Not Found\r\n\r\n";
+    }
+
+    byte[] responseBytes = Encoding.UTF8.GetBytes(response);
+    stream.Write(responseBytes, 0, responseBytes.Length);
+  }
+}
