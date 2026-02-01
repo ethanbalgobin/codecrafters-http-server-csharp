@@ -1,6 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
-using System.Runtime.Serialization;
+using System.IO.Compression;
 using System.Text;
 
 string? directoryPath = null;
@@ -57,16 +57,31 @@ static void HandleClient(TcpClient client, string? directoryPath)
     else if (path.StartsWith("/echo/"))
     {
       string echoString = path.Substring(6);
-      int contentLength = echoString.Length;
-
       bool supportsGzip = acceptEncoding.Contains("gzip");
-
+      
       if (supportsGzip)
       {
-        response = $"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: gzip\r\nContent-Length: {contentLength}\r\n\r\n{echoString}";
+        byte[] uncompressedBytes = Encoding.UTF8.GetBytes(echoString);
+        using (MemoryStream compressedStream = new MemoryStream())
+        {
+          using (GZipStream gZipStream = new GZipStream(compressedStream, CompressionMode.Compress))
+          {
+            gZipStream.Write(uncompressedBytes, 0, uncompressedBytes.Length);
+          }
+          byte[] compressedBytes = compressedStream.ToArray();
+          int compressedLength = compressedBytes.Length;
+
+          string headers = $"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Encoding: gzip\r\nContent-Length: {compressedLength}\r\n\r\n";
+          byte[] headersBytes = Encoding.UTF8.GetBytes(headers);
+          stream.Write(headersBytes, 0, headersBytes.Length);
+
+          stream.Write(compressedBytes, 0, compressedBytes.Length);
+          return;
+        }
       }
       else
       {
+        int contentLength = echoString.Length;
         response = $"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {contentLength}\r\n\r\n{echoString}";
       }
     }
