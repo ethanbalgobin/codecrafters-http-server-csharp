@@ -35,6 +35,7 @@ static void HandleClient(TcpClient client, string? directoryPath)
 
     string[] requestLines = request.Split("\r\n");
     string[] requestLineParts = requestLines[0].Split(' ');
+    string method = requestLineParts[0];
     string path = requestLineParts[1];
 
     string response;
@@ -70,17 +71,33 @@ static void HandleClient(TcpClient client, string? directoryPath)
       string filename = path.Substring(7); 
       string filePath = Path.Combine(directoryPath ?? "", filename);
 
-      if (File.Exists(filePath))
+      if (method == "POST")
       {
-        byte[] fileContents = File.ReadAllBytes(filePath);
-        int contentLength = fileContents.Length;
+        int bodyStart = request.IndexOf("\r\n\r\n") + 4;
+        string body = request.Substring(bodyStart);
         
-        string headers = $"HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: {contentLength}\r\n\r\n";
-        byte[] headersBytes = Encoding.UTF8.GetBytes(headers);
+        File.WriteAllText(filePath, body);
         
-        stream.Write(headersBytes, 0, headersBytes.Length);
-        stream.Write(fileContents, 0, fileContents.Length);
-        return;
+        response = "HTTP/1.1 201 Created\r\n\r\n";
+      }
+      else if (method == "GET")
+      {
+        if (File.Exists(filePath))
+        {
+          byte[] fileContents = File.ReadAllBytes(filePath);
+          int contentLength = fileContents.Length;
+          
+          string headers = $"HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: {contentLength}\r\n\r\n";
+          byte[] headersBytes = Encoding.UTF8.GetBytes(headers);
+          
+          stream.Write(headersBytes, 0, headersBytes.Length);
+          stream.Write(fileContents, 0, fileContents.Length);
+          return;
+        }
+        else
+        {
+          response = "HTTP/1.1 404 Not Found\r\n\r\n";
+        }
       }
       else
       {
