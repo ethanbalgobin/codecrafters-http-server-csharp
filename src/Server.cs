@@ -11,6 +11,13 @@ while (true)
 {
   TcpClient client = server.AcceptTcpClient();
 
+  Thread clientThread = new Thread(() => HandleClient(client));
+  clientThread.Start();
+
+}
+  
+static void HandleClient(TcpClient client)
+{
   using (client)
   {
     NetworkStream stream = client.GetStream();
@@ -35,7 +42,7 @@ while (true)
 
       response = $"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {contentLength}\r\n\r\n{echoString}";
     }
-    else if(path.StartsWith("/user-agent"))
+    else if (path.StartsWith("/user-agent"))
     {
       string userAgent = "";
 
